@@ -62,16 +62,16 @@ export const STAFF = {
 export const STAFF_ORDER = ['chef', 'host', 'fixer'];
 
 export const PALETTE = {
-  skyTop: '#f7b267', skyMid: '#f9c784', skyLow: '#fde7b0',
-  sun: '#fff3c4', cloud: '#fff8e6',
-  rooftop: '#8a5a44', rooftopDark: '#6e4636',
-  sidewalk: '#e8dcc3', sidewalkLine: '#d3c4a0',
-  street: '#5b5470', streetLine: '#f2c14e', curb: '#efe6cf',
+  skyTop: '#0a1f33', skyMid: '#0f3549', skyLow: '#1d4a5e',
+  sun: '#f7ead0', cloud: '#1a3247',
+  rooftop: '#241b2b', rooftopDark: '#170f1d',
+  sidewalk: '#3a3348', sidewalkLine: '#4a4260',
+  street: '#2b2540', streetLine: '#f2c14e', curb: '#efe6cf',
   grass: '#7fb069',
-  panel: '#243b53', panelSoft: '#2e4a68', panelLine: '#3d5a78',
+  panel: '#1f2a3a', panelSoft: '#2c3d52', panelLine: '#3d5a78',
   text: '#fdf6e3', muted: '#b8c7d9', gold: '#f2c14e', coral: '#f25f5c',
   teal: '#4fb7a5', green: '#8fce6e', red: '#ff7a6e',
-  backdrop: '#1d2733',
+  backdrop: '#14101d',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';

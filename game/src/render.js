@@ -1,7 +1,8 @@
 // Drawing only: the world's state, the current screen and the UI state in,
 // pixels out. The 1280x720 playfield is scaled to fit the window and centred,
-// the margin filled with the backdrop colour. Flat shapes and canvas text;
-// nothing here knows the rules.
+// the margin filled with the backdrop colour. A warm night market: deep teal
+// sky, full moon, string lights, paper lanterns, wet cobblestones reflecting
+// the stalls. Flat shapes and canvas text; nothing here knows the rules.
 import { BUILDINGS, BUILD_ORDER, DAYS_TOTAL, FIELD, FONT, LAYOUT, PALETTE, STAFF, STAFF_ORDER, slotX } from './config.js';
 import { incomeOf, openShops, seatsOf, upkeepOf } from './world.js';
 
@@ -90,6 +91,42 @@ export function createRenderer(canvas) {
     return `$${Math.floor(n).toLocaleString('en-US')}`;
   }
 
+  /** A soft round glow: warm light pooled on a surface. */
+  function glow(x, y, r, color, alpha) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, color.replace('A', String(alpha)));
+    g.addColorStop(1, color.replace('A', '0'));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /** A paper lantern: ribbed oval, caps, and its warm halo. */
+  function lantern(x, y, r, color) {
+    glow(x, y, r * 2.6, 'rgba(255, 170, 80, A)', 0.28);
+    ctx.strokeStyle = 'rgba(20, 16, 28, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r - 6);
+    ctx.lineTo(x, y - r);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 1.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 40, 20, 0.55)';
+    ctx.lineWidth = 1.5;
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, Math.abs(i) * r * 0.55, r * 1.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#7a2e2e';
+    ctx.fillRect(x - 4, y - r * 1.2 - 3, 8, 4);
+    ctx.fillRect(x - 4, y + r * 1.2 - 1, 8, 4);
+  }
+
   function drawSky(state) {
     const g = ctx.createLinearGradient(0, 0, 0, 300);
     g.addColorStop(0, PALETTE.skyTop);
@@ -97,86 +134,161 @@ export function createRenderer(canvas) {
     g.addColorStop(1, PALETTE.skyLow);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, FIELD.width, 300);
-    // Sun with rays.
-    const sx = 1120;
-    const sy = 108;
+    // Stars: fixed positions, gentle twinkle.
+    for (let i = 0; i < 70; i += 1) {
+      const sx = (i * 97 + 53) % FIELD.width;
+      const sy = 66 + ((i * 57) % 130);
+      const dx = sx - 1120;
+      const dy = sy - 84;
+      if (dx * dx + dy * dy < 6400) continue;
+      const tw = 0.45 + 0.35 * Math.sin(state.time * 1.5 + i * 1.7);
+      ctx.fillStyle = `rgba(255, 244, 214, ${tw.toFixed(2)})`;
+      const sr = i % 5 === 0 ? 2 : 1;
+      ctx.fillRect(sx, sy, sr, sr);
+    }
+    // Full moon with a soft halo and faint craters.
+    glow(1120, 84, 86, 'rgba(247, 234, 208, A)', 0.32);
     ctx.fillStyle = PALETTE.sun;
     ctx.beginPath();
-    ctx.arc(sx, sy, 44, 0, Math.PI * 2);
+    ctx.arc(1120, 84, 32, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 243, 196, 0.7)';
-    ctx.lineWidth = 4;
-    for (let i = 0; i < 8; i += 1) {
-      const a = (i / 8) * Math.PI * 2 + state.time * 0.05;
+    ctx.fillStyle = 'rgba(180, 160, 130, 0.25)';
+    ctx.beginPath();
+    ctx.arc(1110, 76, 6, 0, Math.PI * 2);
+    ctx.arc(1130, 92, 4, 0, Math.PI * 2);
+    ctx.arc(1122, 70, 3, 0, Math.PI * 2);
+    ctx.fill();
+    // Warm horizon glow behind the rooftops.
+    const hg = ctx.createLinearGradient(0, 220, 0, 300);
+    hg.addColorStop(0, 'rgba(255, 170, 80, 0)');
+    hg.addColorStop(1, 'rgba(255, 170, 80, 0.16)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, 220, FIELD.width, 80);
+    // String lights: a sagging wire of warm bulbs across the sky.
+    ctx.strokeStyle = 'rgba(20, 16, 28, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(40, 168);
+    ctx.quadraticCurveTo(640, 252, 1240, 168);
+    ctx.stroke();
+    for (let i = 0; i <= 22; i += 1) {
+      const t = 0.02 + (i / 22) * 0.96;
+      const bx = (1 - t) * (1 - t) * 40 + 2 * (1 - t) * t * 640 + t * t * 1240;
+      const by = (1 - t) * (1 - t) * 168 + 2 * (1 - t) * t * 252 + t * t * 168;
+      const warm = i % 3 !== 2;
+      glow(bx, by + 8, 9, 'rgba(255, 190, 100, A)', 0.3);
+      ctx.fillStyle = warm ? '#ffd98a' : '#ff9a5c';
       ctx.beginPath();
-      ctx.moveTo(sx + Math.cos(a) * 56, sy + Math.sin(a) * 56);
-      ctx.lineTo(sx + Math.cos(a) * 72, sy + Math.sin(a) * 72);
-      ctx.stroke();
-    }
-    // Drifting clouds.
-    ctx.fillStyle = PALETTE.cloud;
-    for (let i = 0; i < 3; i += 1) {
-      const cx = ((i * 430 + state.time * (6 + i * 3)) % 1500) - 110;
-      const cy = 66 + i * 42;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 62, 20, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + 44, cy + 6, 44, 16, 0, 0, Math.PI * 2);
+      ctx.arc(bx, by + 8, 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Two birds crossing the sky.
-    ctx.strokeStyle = PALETTE.panel;
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 2; i += 1) {
-      const bx = ((i * 700 + state.time * 26) % 1400) - 60;
-      const by = 150 + i * 36 + Math.sin(state.time * 2 + i) * 6;
-      ctx.beginPath();
-      ctx.moveTo(bx - 10, by);
-      ctx.quadraticCurveTo(bx - 4, by - 7, bx, by);
-      ctx.quadraticCurveTo(bx + 4, by - 7, bx + 10, by);
-      ctx.stroke();
-    }
-    // Rooftops on the horizon.
-    ctx.fillStyle = PALETTE.rooftop;
+    // Rooftops on the horizon: dark silhouettes, upturned eaves, lit windows,
+    // and one pagoda in the middle of the row.
     for (let i = 0; i < 9; i += 1) {
       const rx = i * 150 - 20;
       const rh = 34 + ((i * 37) % 46);
-      ctx.fillRect(rx, 300 - rh, 130, rh);
+      const top = 300 - rh;
+      if (i === 4) {
+        // Pagoda: two stacked tiers with upturned roofs and a gold finial.
+        ctx.fillStyle = PALETTE.rooftop;
+        ctx.fillRect(rx + 18, top + 22, 94, rh - 22);
+        ctx.fillRect(rx + 36, top - 2, 58, 26);
+        ctx.fillStyle = PALETTE.rooftopDark;
+        ctx.beginPath();
+        ctx.moveTo(rx + 8, top + 24);
+        ctx.lineTo(rx + 26, top + 4);
+        ctx.lineTo(rx + 104, top + 4);
+        ctx.lineTo(rx + 122, top + 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(rx + 28, top);
+        ctx.lineTo(rx + 42, top - 16);
+        ctx.lineTo(rx + 88, top - 16);
+        ctx.lineTo(rx + 102, top);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = PALETTE.gold;
+        ctx.beginPath();
+        ctx.arc(rx + 65, top - 20, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 200, 100, 0.9)';
+        ctx.fillRect(rx + 40, top + 34, 10, 12);
+        ctx.fillRect(rx + 80, top + 34, 10, 12);
+        continue;
+      }
+      ctx.fillStyle = PALETTE.rooftop;
+      ctx.fillRect(rx, top, 130, rh);
       ctx.fillStyle = PALETTE.rooftopDark;
       ctx.beginPath();
-      ctx.moveTo(rx - 6, 300 - rh);
-      ctx.lineTo(rx + 65, 300 - rh - 22);
-      ctx.lineTo(rx + 136, 300 - rh);
+      ctx.moveTo(rx - 6, top);
+      ctx.lineTo(rx + 10, top - 20);
+      ctx.lineTo(rx + 120, top - 20);
+      ctx.lineTo(rx + 136, top);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = PALETTE.rooftop;
+      // Upturned corner flicks.
+      ctx.beginPath();
+      ctx.moveTo(rx - 6, top);
+      ctx.lineTo(rx - 14, top - 10);
+      ctx.lineTo(rx + 2, top - 4);
+      ctx.closePath();
+      ctx.moveTo(rx + 136, top);
+      ctx.lineTo(rx + 144, top - 10);
+      ctx.lineTo(rx + 128, top - 4);
+      ctx.closePath();
+      ctx.fill();
+      // Lit windows: warm where a stall is awake, dark elsewhere.
+      for (let j = 0; j < 3; j += 1) {
+        const wx = rx + 18 + ((i * 13 + j * 47) % 90);
+        const wy = top + 12 + ((i * 7 + j * 23) % Math.max(10, rh - 28));
+        ctx.fillStyle = (i + j) % 3 === 0 ? 'rgba(255, 200, 100, 0.25)' : 'rgba(255, 200, 100, 0.9)';
+        ctx.fillRect(wx, wy, 8, 10);
+      }
     }
   }
 
-  function drawGround() {
-    // Sidewalk the shops stand on.
+  function drawGround(state) {
+    // Sidewalk the shops stand on, wet stone with a warm top edge.
     ctx.fillStyle = PALETTE.sidewalk;
     ctx.fillRect(0, 460, FIELD.width, 18);
+    ctx.fillStyle = 'rgba(242, 193, 78, 0.22)';
+    ctx.fillRect(0, 460, FIELD.width, 2);
     ctx.fillStyle = PALETTE.sidewalkLine;
     for (let x = 0; x < FIELD.width; x += 46) ctx.fillRect(x, 468, 2, 10);
-    // The street.
+    // The street: dark wet cobblestones.
     ctx.fillStyle = PALETTE.street;
     ctx.fillRect(0, 478, FIELD.width, 126);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+    for (let row = 0; row < 7; row += 1) {
+      const y = 484 + row * 17;
+      const off = row % 2 === 0 ? 0 : 14;
+      for (let x = off; x < FIELD.width; x += 30) {
+        rr(x, y, 26, 12, 5);
+        ctx.fill();
+      }
+    }
+    // Warm reflections pooled under each lit stall.
+    for (let i = 0; i < 6; i += 1) {
+      if (!state.slots[i].type) continue;
+      const cx = slotX(i) + LAYOUT.slotW / 2;
+      glow(cx, 512, 70, 'rgba(255, 180, 80, A)', 0.12);
+      ctx.fillStyle = 'rgba(255, 180, 80, 0.06)';
+      ctx.fillRect(cx - 3, 478, 6, 112);
+    }
     ctx.fillStyle = PALETTE.streetLine;
     for (let x = 12; x < FIELD.width; x += 64) ctx.fillRect(x, 536, 34, 6);
-    // Crosswalk.
-    ctx.fillStyle = 'rgba(253, 246, 227, 0.85)';
+    // Crosswalk, dimmed for the night.
+    ctx.fillStyle = 'rgba(232, 220, 192, 0.5)';
     for (let i = 0; i < 7; i += 1) ctx.fillRect(588 + i * 16, 486, 8, 108);
-    // Lamp posts with warm bulbs.
+    // Lamp posts with warm bulbs and a wide halo.
     for (const lx of [70, 1210]) {
       ctx.fillStyle = PALETTE.panel;
       ctx.fillRect(lx, 392, 6, 88);
+      glow(lx + 3, 388, 30, 'rgba(242, 193, 78, A)', 0.3);
       ctx.fillStyle = PALETTE.gold;
       ctx.beginPath();
       ctx.arc(lx + 3, 388, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(242, 193, 78, 0.25)';
-      ctx.beginPath();
-      ctx.arc(lx + 3, 388, 26, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -194,13 +306,13 @@ export function createRenderer(canvas) {
   }
 
   function steam(x, y, t) {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     for (let i = 0; i < 2; i += 1) {
       const phase = (t * 0.7 + i * 0.5) % 1;
       const sy = y - phase * 26;
-      ctx.globalAlpha = 0.8 * (1 - phase);
+      ctx.globalAlpha = 0.85 * (1 - phase);
       ctx.beginPath();
       ctx.moveTo(x + i * 12 - 6, y);
       ctx.quadraticCurveTo(x + i * 12 + 8, y - 12, x + i * 12 - 4, sy);
@@ -218,17 +330,17 @@ export function createRenderer(canvas) {
     const cx = x + w / 2;
     // Plot outline when empty.
     if (slot.type === null) {
-      ctx.strokeStyle = 'rgba(36, 59, 83, 0.55)';
+      ctx.strokeStyle = 'rgba(253, 246, 227, 0.35)';
       ctx.lineWidth = 3;
       ctx.setLineDash([10, 8]);
       rr(x + 6, y + 10, w - 12, LAYOUT.slotH - 18, 14);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(36, 59, 83, 0.4)';
+      ctx.fillStyle = 'rgba(253, 246, 227, 0.45)';
       ctx.font = `700 44px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.fillText('+', cx, y + 96);
-      text('EMPTY PLOT', cx, y + 132, 15, 'rgba(36, 59, 83, 0.6)', 'center', '700');
+      text('EMPTY PLOT', cx, y + 132, 15, 'rgba(253, 246, 227, 0.45)', 'center', '700');
       return;
     }
     // Walls.
@@ -241,6 +353,21 @@ export function createRenderer(canvas) {
       ctx.lineTo(cx, y - 8);
       ctx.lineTo(x + w - 10, y + 22);
       ctx.closePath();
+      ctx.fill();
+      // Upturned roof corners and a gold finial.
+      ctx.beginPath();
+      ctx.moveTo(x + 10, y + 22);
+      ctx.lineTo(x + 2, y + 12);
+      ctx.lineTo(x + 20, y + 16);
+      ctx.closePath();
+      ctx.moveTo(x + w - 10, y + 22);
+      ctx.lineTo(x + w - 2, y + 12);
+      ctx.lineTo(x + w - 20, y + 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = PALETTE.gold;
+      ctx.beginPath();
+      ctx.arc(cx, y - 10, 3, 0, Math.PI * 2);
       ctx.fill();
     } else if (slot.type === 'cart') {
       ctx.fillRect(x + 34, y + 66, w - 68, ground - y - 66);
@@ -261,17 +388,89 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
     }
+    // Warm light spilling from under the awning.
+    glow(cx, y + 118, 84, 'rgba(255, 180, 90, A)', 0.14);
     // Awning.
     awning(x + 14, y + 78, w - 28, b.color, b.trim);
+    // One paper lantern per stall, swaying gently from the awning's corner.
+    const sway = Math.sin(state.time * 1.2 + index * 1.3) * 2;
+    lantern(x + 16 + sway, y + 120, 10, slot.type === 'tea' ? '#f2a541' : slot.type === 'dumpling' ? '#ff8c42' : '#ff5a4e');
     // Sign board with the shop's short name.
     ctx.fillStyle = PALETTE.panel;
     rr(cx - 62, y + 106, 124, 30, 8);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(242, 193, 78, 0.5)';
+    ctx.lineWidth = 1.5;
+    rr(cx - 62, y + 106, 124, 30, 8);
+    ctx.stroke();
     text(b.short.toUpperCase(), cx, y + 127, 15, PALETTE.text, 'center', '700');
-    // Counter and window.
-    ctx.fillStyle = 'rgba(253, 246, 227, 0.9)';
+    // Counter, warm wood lit from above.
+    ctx.fillStyle = 'rgba(255, 214, 150, 0.95)';
     ctx.fillRect(x + 26, y + 140, w - 52, 14);
-    // Type dressing.
+    // Wooden stall front below the counter, with slats.
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.20)';
+    ctx.fillRect(x + 26, y + 154, w - 52, ground - y - 154);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    for (let sx = x + 44; sx < x + w - 30; sx += 18) ctx.fillRect(sx, y + 154, 2, ground - y - 154);
+    // Food on the counter, by type.
+    if (slot.type === 'cart') {
+      ctx.fillStyle = '#fff';
+      for (const bx of [x + 36, x + w - 36]) {
+        ctx.beginPath();
+        ctx.arc(bx, y + 140, 7, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#f25f5c';
+        ctx.fillRect(bx - 7, y + 138, 14, 3);
+        ctx.fillStyle = '#fff';
+      }
+      steam(x + 32, y + 130, state.time);
+    } else if (slot.type === 'tea') {
+      for (const bx of [x + 32, x + w - 44]) {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(bx, y + 126, 12, 14);
+        ctx.fillStyle = '#4fb7a5';
+        ctx.fillRect(bx, y + 132, 12, 4);
+        ctx.strokeStyle = '#f25f5c';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(bx + 8, y + 126);
+        ctx.lineTo(bx + 13, y + 116);
+        ctx.stroke();
+      }
+    } else if (slot.type === 'dumpling') {
+      ctx.fillStyle = '#d9a05b';
+      for (const bx of [x + 28, x + w - 44]) {
+        ctx.fillRect(bx, y + 130, 16, 5);
+        ctx.fillRect(bx, y + 135, 16, 5);
+        ctx.fillStyle = '#8a5a44';
+        ctx.fillRect(bx, y + 134, 16, 1);
+        ctx.fillStyle = '#d9a05b';
+      }
+      steam(cx, y + 126, state.time);
+    } else if (slot.type === 'ramen') {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(x + 44, y + 140, 9, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#f25f5c';
+      ctx.fillRect(x + 35, y + 138, 18, 3);
+      ctx.strokeStyle = '#7a2e2e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 40, y + 128);
+      ctx.lineTo(x + 48, y + 136);
+      ctx.moveTo(x + 46, y + 128);
+      ctx.lineTo(x + 54, y + 136);
+      ctx.stroke();
+      steam(x + 40, y + 126, state.time);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(x + w - 38, y + 140, 7, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#f25f5c';
+      ctx.fillRect(x + w - 45, y + 138, 14, 3);
+    }
+    // Type dressing: lit interior behind the shop's goods.
     if (slot.type === 'ramen') {
       ctx.fillStyle = '#ff5a4e';
       ctx.beginPath();
@@ -280,9 +479,16 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.fillStyle = PALETTE.panel;
       ctx.fillRect(cx - 26, y + 44, 52, 34);
+      ctx.fillStyle = 'rgba(255, 190, 90, 0.9)';
+      ctx.fillRect(cx - 20, y + 50, 40, 22);
+      ctx.fillStyle = PALETTE.panel;
+      ctx.fillRect(cx - 2, y + 50, 4, 22);
       ctx.fillStyle = PALETTE.gold;
       ctx.fillRect(cx - 26, y + 44, 52, 5);
     } else if (slot.type === 'tea') {
+      ctx.fillStyle = 'rgba(255, 190, 90, 0.22)';
+      rr(x + 30, y + 34, w - 60, 44, 8);
+      ctx.fill();
       ctx.fillStyle = '#fff';
       for (let i = 0; i < 5; i += 1) {
         ctx.beginPath();
@@ -299,6 +505,9 @@ export function createRenderer(canvas) {
       ctx.lineTo(cx + 18, y + 26);
       ctx.stroke();
     } else if (slot.type === 'dumpling') {
+      ctx.fillStyle = 'rgba(255, 190, 90, 0.22)';
+      rr(x + 30, y + 34, w - 60, 44, 8);
+      ctx.fill();
       ctx.fillStyle = '#d9a05b';
       for (let i = 0; i < 3; i += 1) ctx.fillRect(cx - 34 + i * 24, y + 52, 20, 12);
       ctx.fillStyle = '#fff8e6';
@@ -308,10 +517,12 @@ export function createRenderer(canvas) {
         ctx.fill();
       }
     } else {
+      glow(cx - 8, y + 58, 26, 'rgba(255, 190, 90, A)', 0.25);
       steam(cx - 8, y + 62, state.time);
     }
-    // Level 2: gold trim and a star.
+    // Level 2: gold trim and a star with a warm halo.
     if (slot.level === 2) {
+      glow(cx, y + 18, 24, 'rgba(242, 193, 78, A)', 0.35);
       ctx.strokeStyle = PALETTE.gold;
       ctx.lineWidth = 4;
       rr(x + 14, y + 32, w - 28, ground - y - 32, 10);
@@ -320,24 +531,32 @@ export function createRenderer(canvas) {
     }
     // Level pips under the sign.
     for (let i = 0; i < 2; i += 1) {
-      ctx.fillStyle = i < slot.level ? PALETTE.gold : 'rgba(36, 59, 83, 0.35)';
+      ctx.fillStyle = i < slot.level ? PALETTE.gold : 'rgba(253, 246, 227, 0.3)';
       ctx.beginPath();
       ctx.arc(cx - 10 + i * 20, ground - 4, 5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  function drawCustomer(c) {
+  /** Shirt colours the crowd wears; the world still owns each customer's mode. */
+  const SHIRTS = ['#f25f5c', '#f2c14e', '#4fb7a5', '#8fce6e', '#e8833a', '#9b7ede'];
+
+  function drawCustomer(c, index) {
     const bob = Math.sin(c.bob) * 2;
     const x = c.x;
     const y = c.y + (c.mode === 'eat' ? 0 : bob);
+    // Soft shadow on the wet street.
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(x, c.y + 19, 12, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
     // Legs.
     ctx.fillStyle = PALETTE.panel;
     const step = c.mode === 'eat' ? 0 : Math.sin(c.bob) * 3;
     ctx.fillRect(x - 6, y + 8, 4, 10 + step);
     ctx.fillRect(x + 2, y + 8, 4, 10 - step);
     // Body.
-    ctx.fillStyle = c.color;
+    ctx.fillStyle = SHIRTS[index % SHIRTS.length];
     rr(x - 9, y - 6, 18, 16, 7);
     ctx.fill();
     // Head.
@@ -430,7 +649,7 @@ export function createRenderer(canvas) {
   }
 
   function drawMenu(state, ui) {
-    ctx.fillStyle = '#1b2634';
+    ctx.fillStyle = '#221c2b';
     ctx.fillRect(0, LAYOUT.menuY, FIELD.width, LAYOUT.menuH);
     if (ui.selected && ui.selected.kind === 'building') {
       drawBuildingPanel(state, ui);
@@ -492,7 +711,7 @@ export function createRenderer(canvas) {
   }
 
   function drawStaffPanel(state, ui) {
-    ctx.fillStyle = 'rgba(20, 28, 40, 0.55)';
+    ctx.fillStyle = 'rgba(16, 12, 24, 0.6)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     ctx.fillStyle = PALETTE.panel;
     rr(340, 120, 600, 380, 16);
@@ -519,13 +738,15 @@ export function createRenderer(canvas) {
     const height = 150 + lines.length * 36 + 70;
     const x = (FIELD.width - width) / 2;
     const y = (FIELD.height - height) / 2;
-    ctx.fillStyle = 'rgba(20, 28, 40, 0.45)';
+    ctx.fillStyle = 'rgba(16, 12, 24, 0.6)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     ctx.fillStyle = PALETTE.panel;
     rr(x, y, width, height, 18);
     ctx.fill();
     ctx.fillStyle = accent;
     ctx.fillRect(x, y, width, 10);
+    lantern(x + 30, y + 34, 8, '#ff5a4e');
+    lantern(x + width - 30, y + 34, 8, '#f2a541');
     text(title, FIELD.width / 2, y + 72, 44, PALETTE.text, 'center', '800');
     for (let i = 0; i < lines.length; i += 1) {
       text(lines[i], FIELD.width / 2, y + 118 + i * 36, 21, PALETTE.muted, 'center');
@@ -541,7 +762,7 @@ export function createRenderer(canvas) {
       '',
       `Best week so far: ${money(best)}`,
     ], 'Press SPACE or click to start', PALETTE.coral);
-    // Building preview row under the panel.
+    // Building preview row under the panel, each with a striped awning top.
     const previewY = box.y + box.height + 26;
     for (let i = 0; i < BUILD_ORDER.length; i += 1) {
       const b = BUILDINGS[BUILD_ORDER[i]];
@@ -549,8 +770,12 @@ export function createRenderer(canvas) {
       ctx.fillStyle = b.color;
       rr(px, previewY, 130, 54, 10);
       ctx.fill();
-      text(b.short.toUpperCase(), px + 65, previewY + 22, 15, '#fff', 'center', '700');
-      text(`$${b.cost}`, px + 65, previewY + 44, 15, PALETTE.text, 'center');
+      for (let s = 0; s < 6; s += 1) {
+        ctx.fillStyle = s % 2 === 0 ? b.color : b.trim;
+        ctx.fillRect(px + s * 22, previewY, 22, 12);
+      }
+      text(b.short.toUpperCase(), px + 65, previewY + 34, 15, '#fff', 'center', '700');
+      text(`$${b.cost}`, px + 65, previewY + 50, 15, PALETTE.text, 'center');
     }
     text('1-4 build · P pause · E end day · M sound', 640, previewY + 86, 15, PALETTE.muted, 'center');
   }
@@ -592,7 +817,7 @@ export function createRenderer(canvas) {
     ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
     ctx.textBaseline = 'alphabetic';
     drawSky(state);
-    drawGround();
+    drawGround(state);
     for (let i = 0; i < 6; i += 1) drawShop(state.slots[i], i, state);
     // Selection ring around the chosen slot.
     if (ui.selected && (ui.selected.kind === 'slot' || ui.selected.kind === 'building')) {
@@ -614,7 +839,10 @@ export function createRenderer(canvas) {
         }
       }
     }
-    for (const c of state.customers) if (c.active) drawCustomer(c);
+    for (let ci = 0; ci < state.customers.length; ci += 1) {
+      const c = state.customers[ci];
+      if (c.active) drawCustomer(c, ci);
+    }
     drawFloats(state);
     drawHud(state, ui);
     if (screen === SCREEN_PLAY || screen === SCREEN_PAUSED) drawMenu(state, ui);
